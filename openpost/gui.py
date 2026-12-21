@@ -11,6 +11,7 @@ from .core import create_project, inventory, write_inventory
 from .proxies import generate
 from .ingest import ingest, verify_manifest
 from .convert import convert, CANVASES, SQUEEZES
+from .nle import pack, verify as verify_nle, STATES
 
 
 def main():
@@ -24,7 +25,7 @@ def main():
     style.configure(".", font=("Arial", 11), background="#20242b", foreground="#e8edf2")
     style.configure("TFrame", background="#20242b")
     style.configure("TNotebook", background="#20242b", borderwidth=0)
-    style.configure("TNotebook.Tab", padding=(16, 10), background="#333b45")
+    style.configure("TNotebook.Tab", padding=(9, 10), background="#333b45")
     style.map("TNotebook.Tab", background=[("selected", "#145c64")], foreground=[("selected", "#ffffff")])
     style.configure("TButton", padding=(12, 7), background="#32434e")
     style.map("TButton", background=[("active", "#187880"), ("disabled", "#353b42")])
@@ -38,13 +39,14 @@ def main():
     ttk.Label(frame, text="Local-first tools for editorial preparation", style="Sub.TLabel").pack(anchor="w", pady=(3, 20))
     tabs = ttk.Notebook(frame)
     tabs.pack(fill="x")
-    scan, proxies, project, ingest_tab, verify_tab, convert_tab = (ttk.Frame(tabs, padding=16) for _ in range(6))
-    tabs.add(ingest_tab, text="Verified ingest")
-    tabs.add(scan, text="Media inventory")
+    scan, proxies, project, ingest_tab, verify_tab, convert_tab, nle_tab = (ttk.Frame(tabs, padding=16) for _ in range(7))
+    tabs.add(ingest_tab, text="Ingest")
+    tabs.add(scan, text="Inventory")
     tabs.add(proxies, text="Proxies")
     tabs.add(convert_tab, text="Convert / Desqueeze")
-    tabs.add(project, text="Project folders")
+    tabs.add(project, text="Folders")
     tabs.add(verify_tab, text="Verify copy")
+    tabs.add(nle_tab, text="NLE package")
     messages = queue.Queue()
     buttons = []
     running = False
@@ -190,6 +192,38 @@ def main():
         run(task)
     action(convert_tab, "Preview geometry (no files written)", lambda: convert_action(True))
     action(convert_tab, "Convert video", convert_action)
+    n_src, n_out, n_bundle = (tk.StringVar() for _ in range(3))
+    n_preset, n_height = tk.StringVar(value="prores"), tk.StringVar(value="720")
+    n_audit = tk.BooleanVar(value=False)
+    picker(nle_tab, "Original media folder", n_src, 0)
+    picker(nle_tab, "Separate proxy folder", n_out, 2)
+    picker(nle_tab, "New handoff bundle path (must not exist)", n_bundle, 4)
+    n_settings = ttk.Frame(nle_tab)
+    n_settings.grid(row=6, column=0, columnspan=2, sticky="w", pady=(10, 0))
+    ttk.Label(n_settings, text="Codec").pack(side="left")
+    ttk.Combobox(n_settings, textvariable=n_preset, values=("prores", "h264"), state="readonly", width=10).pack(side="left", padx=6)
+    ttk.Label(n_settings, text="Max height").pack(side="left")
+    ttk.Combobox(n_settings, textvariable=n_height, values=("540","720","1080"), state="readonly", width=7).pack(side="left", padx=6)
+    ttk.Checkbutton(n_settings, text="Audit existing only", variable=n_audit).pack(side="left", padx=6)
+    def nle_action():
+        src, out, bundle = value(n_src), value(n_out), value(n_bundle)
+        codec, h, audit = n_preset.get(), int(n_height.get()), n_audit.get()
+        def task(log):
+            rows = pack(src, out, bundle, preset=codec, height=h, audit_only=audit, progress=log)
+            log(", ".join(f"{sum(r['status'] == x for r in rows)} {x}" for x in STATES))
+            log(f"Bundle: {bundle}; see EDITOR-GUIDE.md. Review non-eligible pairs manually.")
+        run(task)
+    action(nle_tab, "Prepare editor handoff", nle_action)
+    def nle_verify_action():
+        path = filedialog.askopenfilename(filetypes=[("JSON proxy map", "*.json")])
+        if path:
+            def task(log):
+                rows = verify_nle(path, log)
+                if not rows or any(r["status"] != "verified" for r in rows):
+                    raise RuntimeError("No eligible pairs or verification failed. Review the log.")
+                log(f"{len(rows)} eligible pairs verified.")
+            run(task)
+    action(nle_tab, "Verify existing proxy map", nle_verify_action)
     pr = tk.StringVar()
     picker(project, "Project root (existing folder or new path)", pr, 0)
     ttk.Label(project, text="Creates seven standard folders without moving media or deleting files.", wraplength=510).grid(row=2, column=0, columnspan=2, sticky="w", pady=12)

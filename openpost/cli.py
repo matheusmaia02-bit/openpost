@@ -8,6 +8,7 @@ from .core import create_project, inventory, write_inventory
 from .proxies import generate, proxy_jobs
 from .ingest import ingest, verify_manifest
 from .convert import convert, CANVASES
+from .nle import pack, verify as verify_nle, STATES
 
 
 def main(argv=None):
@@ -42,6 +43,15 @@ def main(argv=None):
     transcode.add_argument("--canvas", choices=CANVASES, default="1080p")
     transcode.add_argument("--framing", choices=["fit", "crop"], default="fit", help="Fit preserves the whole image; crop fills the frame")
     transcode.add_argument("--dry-run", action="store_true")
+    nle = commands.add_parser("nle-pack", help="Audit/generate proxies and export editor handoff")
+    nle.add_argument("source", type=Path)
+    nle.add_argument("output", type=Path)
+    nle.add_argument("--bundle", type=Path, required=True)
+    nle.add_argument("--preset", choices=["prores", "h264"], default="prores")
+    nle.add_argument("--height", type=int, choices=[540, 720, 1080], default=720)
+    nle.add_argument("--audit-only", action="store_true")
+    nv = commands.add_parser("nle-verify", help="Recheck eligible proxy/source hashes")
+    nv.add_argument("manifest", type=Path)
     commands.add_parser("gui", help="Launch desktop interface (requires Tk)")
     args = parser.parse_args(argv)
     try:
@@ -80,6 +90,15 @@ def main(argv=None):
             states = ("planned", "created", "skipped", "failed")
             print(", ".join(f"{sum(r['status'] == status for r in results)} {status}" for status in states))
             return 1 if any(r["status"] == "failed" for r in results) else 0
+        elif args.action == "nle-pack":
+            rows = pack(args.source, args.output, args.bundle, preset=args.preset, height=args.height, audit_only=args.audit_only)
+            print(", ".join(f"{sum(r['status'] == x for r in rows)} {x}" for x in STATES))
+            print(f"Bundle: {args.bundle}")
+            return 1 if any(r["status"] != "eligible" for r in rows) else 0
+        elif args.action == "nle-verify":
+            rows = verify_nle(args.manifest)
+            print(f"{sum(r['status'] == 'verified' for r in rows)} verified eligible pairs")
+            return 0 if rows and all(r["status"] == "verified" for r in rows) else 1
         else:
             from .gui import main as gui_main
             gui_main()
