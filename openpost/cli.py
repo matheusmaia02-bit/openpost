@@ -6,6 +6,7 @@ from pathlib import Path
 from . import __version__
 from .core import create_project, inventory, write_inventory
 from .proxies import generate, proxy_jobs
+from .ingest import ingest, verify_manifest
 
 
 def main(argv=None):
@@ -24,6 +25,14 @@ def main(argv=None):
     proxy.add_argument("--preset", choices=["prores", "h264"], default="prores")
     proxy.add_argument("--height", type=int, choices=[540, 720, 1080], default=720)
     proxy.add_argument("--dry-run", action="store_true")
+    copy = commands.add_parser("ingest", help="Copy a media card and verify SHA-256 checksums")
+    copy.add_argument("source", type=Path)
+    copy.add_argument("destination", type=Path)
+    copy.add_argument("--mirror", type=Path, help="Optional second destination (separate physical disk recommended)")
+    copy.add_argument("--report", type=Path, required=True, help="New JSON audit manifest")
+    verify = commands.add_parser("verify", help="Verify a copied folder against an ingest manifest")
+    verify.add_argument("report", type=Path)
+    verify.add_argument("destination", type=Path)
     commands.add_parser("gui", help="Launch desktop interface (requires Tk)")
     args = parser.parse_args(argv)
     try:
@@ -44,6 +53,18 @@ def main(argv=None):
             results = generate(args.source, args.output, preset=args.preset, height=args.height, progress=print)
             print(", ".join(f"{sum(r['status'] == status for r in results)} {status}" for status in ("created", "skipped", "failed")))
             return 1 if any(r["status"] == "failed" for r in results) else 0
+        elif args.action == "ingest":
+            dests = [args.destination] + ([args.mirror] if args.mirror else [])
+            result = ingest(args.source, dests, args.report, progress=print)
+            states = [r["state"] for file in result["files"] for r in file["status"]]
+            print(", ".join(f"{states.count(status)} {status}" for status in ("copied_verified", "already_verified", "failed")))
+            print(f"Manifest: {args.report}")
+            return 1 if "failed" in states else 0
+        elif args.action == "verify":
+            results = verify_manifest(args.report, args.destination, progress=print)
+            bad = sum(r["state"] != "verified" for r in results)
+            print(f"{len(results) - bad} verified; {bad} missing, mismatched or failed")
+            return 1 if bad else 0
         else:
             from .gui import main as gui_main
             gui_main()

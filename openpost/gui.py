@@ -9,13 +9,14 @@ from tkinter import filedialog, messagebox, ttk
 
 from .core import create_project, inventory, write_inventory
 from .proxies import generate
+from .ingest import ingest, verify_manifest
 
 
 def main():
     root = tk.Tk()
     root.title("OpenPost · Media preparation")
-    root.geometry("760x625")
-    root.minsize(600, 510)
+    root.geometry("820x710")
+    root.minsize(680, 610)
     root.configure(bg="#20242b")
     style = ttk.Style(root)
     style.theme_use("clam")
@@ -36,19 +37,28 @@ def main():
     ttk.Label(frame, text="Local-first tools for editorial preparation", style="Sub.TLabel").pack(anchor="w", pady=(3, 20))
     tabs = ttk.Notebook(frame)
     tabs.pack(fill="x")
-    scan, proxies, project = (ttk.Frame(tabs, padding=16) for _ in range(3))
+    scan, proxies, project, ingest_tab, verify_tab = (ttk.Frame(tabs, padding=16) for _ in range(5))
+    tabs.add(ingest_tab, text="Verified ingest")
     tabs.add(scan, text="Media inventory")
     tabs.add(proxies, text="Proxies")
     tabs.add(project, text="Project folders")
+    tabs.add(verify_tab, text="Verify copy")
     messages = queue.Queue()
     buttons = []
     running = False
 
-    def picker(parent, label, variable, row, save=False):
+    def picker(parent, label, variable, row, save=False, manifest=False, open_manifest=False):
         ttk.Label(parent, text=label).grid(row=row, column=0, sticky="w", pady=(9, 4), columnspan=2)
         ttk.Entry(parent, textvariable=variable).grid(row=row+1, column=0, sticky="ew")
         def browse():
-            path = filedialog.asksaveasfilename(defaultextension=".csv", filetypes=[("CSV report", "*.csv"), ("JSON report", "*.json")]) if save else filedialog.askdirectory()
+            if open_manifest:
+                path = filedialog.askopenfilename(filetypes=[("JSON manifest", "*.json")])
+            elif manifest:
+                path = filedialog.asksaveasfilename(defaultextension=".json", filetypes=[("JSON manifest", "*.json")])
+            elif save:
+                path = filedialog.asksaveasfilename(defaultextension=".csv", filetypes=[("CSV report", "*.csv"), ("JSON report", "*.json")])
+            else:
+                path = filedialog.askdirectory()
             if path:
                 variable.set(path)
         btn = ttk.Button(parent, text="Browse…", command=browse)
@@ -89,6 +99,36 @@ def main():
         btn.grid(column=0, sticky="w", pady=(13, 3))
         buttons.append(btn)
 
+    i_src, i_dest, i_mirror, i_manifest = (tk.StringVar() for _ in range(4))
+    picker(ingest_tab, "Source card or media folder", i_src, 0)
+    picker(ingest_tab, "Primary destination", i_dest, 2)
+    picker(ingest_tab, "Optional mirror (use a separate physical disk)", i_mirror, 4)
+    picker(ingest_tab, "New JSON audit manifest", i_manifest, 6, manifest=True)
+    def ingest_action():
+        src, dest, report = value(i_src), value(i_dest), value(i_manifest)
+        destinations = [dest] + ([i_mirror.get().strip()] if i_mirror.get().strip() else [])
+        def task(log):
+            result = ingest(src, destinations, report, progress=log)
+            states = [s["state"] for f in result["files"] for s in f["status"]]
+            log(", ".join(f"{states.count(status)} {status}" for status in ("copied_verified", "already_verified", "failed")))
+            log(f"Manifest: {report}")
+            if "failed" in states:
+                raise RuntimeError("Some copies failed; inspect the manifest before proceeding.")
+        run(task)
+    action(ingest_tab, "Copy and verify media", ingest_action)
+    v_manifest, v_dest = tk.StringVar(), tk.StringVar()
+    picker(verify_tab, "Existing ingest manifest", v_manifest, 0, open_manifest=True)
+    picker(verify_tab, "Folder to verify", v_dest, 2)
+    def verify_action():
+        report, dest = value(v_manifest), value(v_dest)
+        def task(log):
+            results = verify_manifest(report, dest, progress=log)
+            failed = sum(r["state"] != "verified" for r in results)
+            log(f"{len(results) - failed} verified · {failed} require review")
+            if failed:
+                raise RuntimeError("Verification found missing, mismatched or unreadable files.")
+        run(task)
+    action(verify_tab, "Verify against manifest", verify_action)
     s_src, s_out = tk.StringVar(), tk.StringVar()
     metadata = tk.BooleanVar(value=True)
     picker(scan, "Source media folder", s_src, 0)
