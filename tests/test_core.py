@@ -11,7 +11,7 @@ from openpost.proxies import proxy_jobs
 class MediaTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
-        self.root = Path(self.temp.name)
+        self.root = Path(self.temp.name).resolve()
         self.source = self.root / "footage"
         self.source.mkdir()
 

@@ -45,7 +45,7 @@ class GeometryTests(unittest.TestCase):
 
     def test_safe_batch_mapping(self):
         with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
+            root = Path(temp).resolve()
             source = root / "src"
             (source / "card").mkdir(parents=True)
             clip = source / "card" / "clip.mov"
@@ -70,7 +70,7 @@ class GeometryTests(unittest.TestCase):
 class ConversionIntegrationTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
-        self.root = Path(self.temp.name)
+        self.root = Path(self.temp.name).resolve()
         self.source = self.root/"source.mov"
         # A white test pattern makes the central image and letterbox empirically testable.
         subprocess.run(["ffmpeg","-v","error","-f","lavfi","-i","color=c=white:s=320x180:r=24",
