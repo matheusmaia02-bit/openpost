@@ -2,6 +2,25 @@
 
 O OpenPost é uma ferramenta local e de código aberto para preparar mídia antes da edição. Não envia arquivos para a internet e não altera nem apaga a mídia original.
 
+## Novidade da versão 0.2
+
+### Verified ingest — cópia com verificação
+
+Selecione o cartão, o destino principal, opcionalmente um SSD espelho e um novo manifesto JSON. A ferramenta copia os arquivos regulares, inclusive metadados de câmera, verifica SHA-256 e preserva a estrutura das pastas. Se o destino já contém um arquivo idêntico, ele é verificado sem ser sobrescrito; conflitos são relatados.
+
+### Verify copy — conferência posterior
+
+Selecione um manifesto JSON e a pasta do SSD. O OpenPost compara os hashes registrados com o conteúdo atual e sinaliza arquivos ausentes ou diferentes.
+
+```sh
+python3 -m openpost ingest "/Volumes/CARD_A" "/Volumes/SSD/Projeto/CARD_A" \
+  --mirror "/Volumes/BACKUP/Projeto/CARD_A" \
+  --report "/Volumes/SSD/Projeto/card_a.json"
+python3 -m openpost verify "/Volumes/SSD/Projeto/card_a.json" "/Volumes/BACKUP/Projeto/CARD_A"
+```
+
+Um relatório completo pode conter falhas: confira os resultados individuais. Use discos físicos independentes, não modifique os arquivos durante a cópia e nunca formate o cartão apenas com base no manifesto. O sistema não replica pastas vazias ou atributos de sistema de arquivos; arquivos extras no destino não são verificados. Em discos sem hard links, o processo pode exigir espaço temporário adicional.
+
 ## Começar no Mac
 
 1. Instale Python 3.10 ou mais recente e o FFmpeg. Se você já usa Homebrew, pode executar `brew install python ffmpeg`.

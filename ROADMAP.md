@@ -11,13 +11,23 @@
 - [ ] Native macOS and Windows validation
 - [ ] Editor feedback using real-world workflows
 
+## 0.2 — Verified ingest
+
+- [x] Copy complete regular-file card trees, including sidecars
+- [x] One or two non-overlapping output folders
+- [x] SHA-256 staged and final read-back verification
+- [x] JSON audit manifest, resume by checksum, and separate verification command
+- [x] Desktop ingest and verify panels
+- [x] Automated tests for conflicts, altered/missing files, and path safety
+- [ ] Validate real camera cards and external SSDs (including exFAT) on macOS
+
 ## Next iterations (proposed)
 
 - Verify camera timecode, multi-channel audio, and proxy relinking in Premiere Pro and DaVinci Resolve.
 - Add source fingerprints and safe resumable jobs for long proxy batches.
 - Add output job summaries and an explicit cancellation mechanism.
 - Document color-managed and anamorphic workflows.
-- Evaluate checksum-based copy verification for ingest.
+- Evaluate optional preservation of filesystem metadata and better large-card checkpoint performance.
 - Explore direct NLE integration only after validating available APIs and workflows.
 
 Priorities will be adjusted based on actual user feedback. No release dates are promised.

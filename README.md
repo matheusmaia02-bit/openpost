@@ -2,12 +2,14 @@
 
 Local-first media preparation for independent filmmakers, editors and small production teams.
 
-OpenPost is an early-stage open-source toolkit that addresses a recurring problem in post-production: preparing media for editing takes time, especially when footage arrives from multiple cameras, cards and collaborators. It helps editors organize project folders, inspect footage, find byte-identical duplicates, and generate lightweight editorial proxies without transferring footage to a cloud service.
+OpenPost is an early-stage open-source toolkit that addresses a recurring problem in post-production: preparing media for editing takes time, especially when footage arrives from multiple cameras, cards and collaborators. It helps editors copy camera cards with checksum verification, organize project folders, inspect footage, find byte-identical duplicates, and generate lightweight editorial proxies without transferring footage to a cloud service.
 
 ## Features
 
 | Tool | What it does |
 | --- | --- |
+| Verified ingest | Copies all regular files, including camera sidecars and hidden files, to one or two destinations; verifies SHA-256 and writes a JSON audit manifest |
+| Verify copy | Re-checks a copied folder against an existing manifest to find changed or missing files |
 | Media inventory | Scans video, audio and still images in a folder; exports CSV or JSON |
 | Metadata | Reads codec, resolution, duration, frame rate, audio codec and available timecode using FFprobe |
 | Duplicate detection | Groups byte-identical files using SHA-256; never deletes originals |
@@ -56,6 +58,26 @@ Create a project folder structure:
 python3 -m openpost init "/Volumes/SSD/Commercial_01"
 ```
 
+Copy a complete card into a dedicated ingest folder, optionally with a second copy on a separate physical SSD. Use a new manifest path for each run:
+
+```sh
+python3 -m openpost ingest "/Volumes/CARD_A" \
+  "/Volumes/SSD/Commercial_01/01_Footage/CARD_A" \
+  --mirror "/Volumes/BACKUP/Commercial_01/CARD_A" \
+  --report "/Volumes/SSD/Commercial_01/07_Documents/card_a.json"
+```
+
+OpenPost hashes the source, verifies each staged copy and reads the destination back against SHA-256. Matching existing files are checked and skipped; differing existing files are reported and not overwritten. All regular files and their relative paths are included, even camera sidecars and hidden files. Empty folders and filesystem metadata such as permissions, timestamps, extended attributes and resource forks are not replicated.
+
+Later, re-check a destination (even after relocating the folder):
+
+```sh
+python3 -m openpost verify "/Volumes/SSD/Commercial_01/07_Documents/card_a.json" \
+  "/Volumes/BACKUP/Commercial_01/CARD_A"
+```
+
+A manifest is complete when every source file has been processed, **not** when every copy has succeeded; review each file status and the exit code. The verification command checks listed files only and does not reject extra files in a destination. Keep two verified independent physical copies and validate your workflow before erasing camera media. A checksum result does not guarantee future disk integrity.
+
 After ingesting your original media into the Footage folder, inventory it:
 
 ```sh
@@ -80,7 +102,10 @@ OpenPost creates proxy files, not NLE project files or plugins. In your editing 
 
 ## Safety and limitations
 
-- This is an initial MVP, not a production-certified ingest or backup system.
+- This is an early-stage toolkit, not a production-certified ingest or backup system.
+- Verified ingest copies regular files and does not format or erase source media. It rejects symlinks, overlapping source/destination trees, and case-insensitive name collisions. Do not modify either tree while copying.
+- An interrupted manifest may be incomplete or unreadable; repeat ingest with a new manifest to re-check existing copies. On filesystems without hard-link support (such as exFAT), staging may temporarily need space for two copies of the current file.
+- No filesystem-level independence of mirror drives is proven automatically. Choose physically separate disks yourself. Report paths can reveal your local file and folder names; do not upload real production manifests publicly.
 - Source media is not renamed, moved, altered or deleted. Existing proxy outputs and reports are never intentionally overwritten. A skipped proxy is not verified to match the current original: delete or move it manually only after review if regeneration is needed.
 - Source and proxy folder trees must not overlap. Same-name clips that would collide are rejected. Original relative folder paths are preserved.
 - FFmpeg capabilities vary by build; proprietary camera RAW formats such as BRAW and R3D may be listed by the inventory but may not be decodable. Unsupported files produce errors.
@@ -95,7 +120,7 @@ OpenPost creates proxy files, not NLE project files or plugins. In your editing 
 python3 -m unittest discover -v
 ```
 
-The tests create synthetic media with FFmpeg and check actual codecs, frame rates, timecode, original-file integrity, collision rejection, report formats, and duplicate detection. The integration test is skipped if FFmpeg/FFprobe is unavailable.
+The tests create synthetic media with FFmpeg and check actual codecs, frame rates, timecode, original-file integrity, collision rejection, report formats, and duplicate detection. Ingest tests also exercise mirrored copies, complete card layouts, conflicts, recovery, tampering, missing files, path traversal, and symlink rejection. The integration test is skipped if FFmpeg/FFprobe is unavailable.
 
 ## Roadmap and contribution
 
