@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+build/
+dist/
+.DS_Store
+.coverage
+*.mov
+*.mp4
+*.mxf
+*.wav
+*.braw
+*.r3d
