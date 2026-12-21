@@ -10,13 +10,14 @@ from tkinter import filedialog, messagebox, ttk
 from .core import create_project, inventory, write_inventory
 from .proxies import generate
 from .ingest import ingest, verify_manifest
+from .convert import convert, CANVASES, SQUEEZES
 
 
 def main():
     root = tk.Tk()
     root.title("OpenPost · Media preparation")
-    root.geometry("820x710")
-    root.minsize(680, 610)
+    root.geometry("900x740")
+    root.minsize(760, 640)
     root.configure(bg="#20242b")
     style = ttk.Style(root)
     style.theme_use("clam")
@@ -37,21 +38,26 @@ def main():
     ttk.Label(frame, text="Local-first tools for editorial preparation", style="Sub.TLabel").pack(anchor="w", pady=(3, 20))
     tabs = ttk.Notebook(frame)
     tabs.pack(fill="x")
-    scan, proxies, project, ingest_tab, verify_tab = (ttk.Frame(tabs, padding=16) for _ in range(5))
+    scan, proxies, project, ingest_tab, verify_tab, convert_tab = (ttk.Frame(tabs, padding=16) for _ in range(6))
     tabs.add(ingest_tab, text="Verified ingest")
     tabs.add(scan, text="Media inventory")
     tabs.add(proxies, text="Proxies")
+    tabs.add(convert_tab, text="Convert / Desqueeze")
     tabs.add(project, text="Project folders")
     tabs.add(verify_tab, text="Verify copy")
     messages = queue.Queue()
     buttons = []
     running = False
 
-    def picker(parent, label, variable, row, save=False, manifest=False, open_manifest=False):
+    def picker(parent, label, variable, row, save=False, manifest=False, open_manifest=False, video=False, save_video=False):
         ttk.Label(parent, text=label).grid(row=row, column=0, sticky="w", pady=(9, 4), columnspan=2)
         ttk.Entry(parent, textvariable=variable).grid(row=row+1, column=0, sticky="ew")
         def browse():
-            if open_manifest:
+            if video:
+                path = filedialog.askopenfilename(filetypes=[("Video files", "*.mov *.mp4 *.mxf *.mkv *.avi *.mts *.webm"), ("All files", "*")])
+            elif save_video:
+                path = filedialog.asksaveasfilename(defaultextension=".mov", filetypes=[("ProRes MOV", "*.mov"), ("H.264 MP4", "*.mp4")])
+            elif open_manifest:
                 path = filedialog.askopenfilename(filetypes=[("JSON manifest", "*.json")])
             elif manifest:
                 path = filedialog.asksaveasfilename(defaultextension=".json", filetypes=[("JSON manifest", "*.json")])
@@ -160,6 +166,30 @@ def main():
             log(", ".join(f"{sum(r['status'] == x for r in results)} {x}" for x in ("created", "skipped", "failed")))
         run(task)
     action(proxies, "Generate proxies", proxy_action)
+    c_src, c_out = tk.StringVar(), tk.StringVar()
+    c_squeeze, c_canvas, c_framing = tk.StringVar(value="1.33"), tk.StringVar(value="1080p"), tk.StringVar(value="fit")
+    picker(convert_tab, "Source video", c_src, 0, video=True)
+    picker(convert_tab, "New output video (.mov ProRes or .mp4 H.264)", c_out, 2, save_video=True)
+    controls = ttk.Frame(convert_tab)
+    controls.grid(row=4, column=0, columnspan=2, sticky="w", pady=(12, 0))
+    for label, var, options, width in (("Desqueeze", c_squeeze, SQUEEZES, 6), ("Canvas", c_canvas, tuple(CANVASES), 12), ("Framing", c_framing, ("fit", "crop"), 8)):
+        ttk.Label(controls, text=label).pack(side="left", padx=(10, 4))
+        ttk.Combobox(controls, textvariable=var, values=options, state="readonly" if var is not c_squeeze else "normal", width=width).pack(side="left")
+    ttk.Label(convert_tab, text="Fit preserves the whole image; crop may discard edges. Use 1× if the source is already desqueezed.", wraplength=650).grid(row=5, column=0, columnspan=2, sticky="w", pady=(10, 0))
+    def convert_action(preview=False):
+        src, out = value(c_src), value(c_out)
+        ext = Path(out).suffix.lower()
+        if ext not in {".mov", ".mp4"}:
+            raise ValueError("Use .mov for ProRes or .mp4 for H.264.")
+        codec = "prores" if ext == ".mov" else "h264"
+        squeeze, canvas, framing = c_squeeze.get(), c_canvas.get(), c_framing.get()
+        def task(log):
+            results = convert(src, out, preset=codec, squeeze=squeeze, canvas=canvas, framing=framing, dry_run=preview, progress=log)
+            if any(r["status"] == "failed" for r in results):
+                raise RuntimeError("Conversion failed. See activity log.")
+        run(task)
+    action(convert_tab, "Preview geometry (no files written)", lambda: convert_action(True))
+    action(convert_tab, "Convert video", convert_action)
     pr = tk.StringVar()
     picker(project, "Project root (existing folder or new path)", pr, 0)
     ttk.Label(project, text="Creates seven standard folders without moving media or deleting files.", wraplength=510).grid(row=2, column=0, columnspan=2, sticky="w", pady=12)

@@ -7,6 +7,7 @@ from . import __version__
 from .core import create_project, inventory, write_inventory
 from .proxies import generate, proxy_jobs
 from .ingest import ingest, verify_manifest
+from .convert import convert, CANVASES
 
 
 def main(argv=None):
@@ -33,6 +34,14 @@ def main(argv=None):
     verify = commands.add_parser("verify", help="Verify a copied folder against an ingest manifest")
     verify.add_argument("report", type=Path)
     verify.add_argument("destination", type=Path)
+    transcode = commands.add_parser("convert", help="Desqueeze and reframe video, or convert formats")
+    transcode.add_argument("source", type=Path, help="Source video or folder")
+    transcode.add_argument("output", type=Path, help="New output video or separate batch folder")
+    transcode.add_argument("--preset", choices=["prores", "h264"], default="prores")
+    transcode.add_argument("--squeeze", default="1", help="Additional horizontal stretch, e.g. 1.33, 1.5, 2")
+    transcode.add_argument("--canvas", choices=CANVASES, default="1080p")
+    transcode.add_argument("--framing", choices=["fit", "crop"], default="fit", help="Fit preserves the whole image; crop fills the frame")
+    transcode.add_argument("--dry-run", action="store_true")
     commands.add_parser("gui", help="Launch desktop interface (requires Tk)")
     args = parser.parse_args(argv)
     try:
@@ -65,6 +74,12 @@ def main(argv=None):
             bad = sum(r["state"] != "verified" for r in results)
             print(f"{len(results) - bad} verified; {bad} missing, mismatched or failed")
             return 1 if bad else 0
+        elif args.action == "convert":
+            results = convert(args.source, args.output, preset=args.preset, squeeze=args.squeeze,
+                              canvas=args.canvas, framing=args.framing, dry_run=args.dry_run, progress=print)
+            states = ("planned", "created", "skipped", "failed")
+            print(", ".join(f"{sum(r['status'] == status for r in results)} {status}" for status in states))
+            return 1 if any(r["status"] == "failed" for r in results) else 0
         else:
             from .gui import main as gui_main
             gui_main()
