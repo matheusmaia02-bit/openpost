@@ -1,0 +1,174 @@
+"""Optional Tk desktop interface; all media processing stays on the local machine."""
+from __future__ import annotations
+
+import queue
+import threading
+from pathlib import Path
+import tkinter as tk
+from tkinter import filedialog, messagebox, ttk
+
+from .core import create_project, inventory, write_inventory
+from .proxies import generate
+
+
+def main():
+    root = tk.Tk()
+    root.title("OpenPost · Media preparation")
+    root.geometry("760x625")
+    root.minsize(600, 510)
+    root.configure(bg="#20242b")
+    style = ttk.Style(root)
+    style.theme_use("clam")
+    style.configure(".", font=("Arial", 11), background="#20242b", foreground="#e8edf2")
+    style.configure("TFrame", background="#20242b")
+    style.configure("TNotebook", background="#20242b", borderwidth=0)
+    style.configure("TNotebook.Tab", padding=(16, 10), background="#333b45")
+    style.map("TNotebook.Tab", background=[("selected", "#145c64")], foreground=[("selected", "#ffffff")])
+    style.configure("TButton", padding=(12, 7), background="#32434e")
+    style.map("TButton", background=[("active", "#187880"), ("disabled", "#353b42")])
+    style.configure("TEntry", fieldbackground="#ffffff", foreground="#14191f")
+    style.configure("TCombobox", fieldbackground="#ffffff", foreground="#14191f")
+    style.configure("Title.TLabel", font=("Arial", 23, "bold"))
+    style.configure("Sub.TLabel", foreground="#b6c1cb")
+    frame = ttk.Frame(root, padding=20)
+    frame.pack(fill="both", expand=True)
+    ttk.Label(frame, text="OpenPost", style="Title.TLabel").pack(anchor="w")
+    ttk.Label(frame, text="Local-first tools for editorial preparation", style="Sub.TLabel").pack(anchor="w", pady=(3, 20))
+    tabs = ttk.Notebook(frame)
+    tabs.pack(fill="x")
+    scan, proxies, project = (ttk.Frame(tabs, padding=16) for _ in range(3))
+    tabs.add(scan, text="Media inventory")
+    tabs.add(proxies, text="Proxies")
+    tabs.add(project, text="Project folders")
+    messages = queue.Queue()
+    buttons = []
+    running = False
+
+    def picker(parent, label, variable, row, save=False):
+        ttk.Label(parent, text=label).grid(row=row, column=0, sticky="w", pady=(9, 4), columnspan=2)
+        ttk.Entry(parent, textvariable=variable).grid(row=row+1, column=0, sticky="ew")
+        def browse():
+            path = filedialog.asksaveasfilename(defaultextension=".csv", filetypes=[("CSV report", "*.csv"), ("JSON report", "*.json")]) if save else filedialog.askdirectory()
+            if path:
+                variable.set(path)
+        btn = ttk.Button(parent, text="Browse…", command=browse)
+        btn.grid(row=row+1, column=1, padx=(8, 0))
+        buttons.append(btn)
+        parent.columnconfigure(0, weight=1)
+
+    def value(var):
+        result = var.get().strip()
+        if not result:
+            raise ValueError("Select every required path.")
+        return result
+
+    def run(job):
+        nonlocal running
+        if running:
+            return
+        running = True
+        for b in buttons:
+            b.configure(state="disabled")
+        bar.start(12)
+        state.set("Working locally…")
+        def worker():
+            try:
+                job(lambda message: messages.put(("log", message)))
+                messages.put(("done", "Finished. Review the activity log."))
+            except Exception as exc:
+                messages.put(("error", str(exc)))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def action(parent, text, fn):
+        def click():
+            try:
+                fn()
+            except ValueError as exc:
+                messagebox.showerror("OpenPost", str(exc), parent=root)
+        btn = ttk.Button(parent, text=text, command=click)
+        btn.grid(column=0, sticky="w", pady=(13, 3))
+        buttons.append(btn)
+
+    s_src, s_out = tk.StringVar(), tk.StringVar()
+    metadata = tk.BooleanVar(value=True)
+    picker(scan, "Source media folder", s_src, 0)
+    picker(scan, "New inventory report", s_out, 2, save=True)
+    ttk.Checkbutton(scan, text="Extract codec, resolution, duration and timecode (FFprobe)", variable=metadata).grid(row=4, column=0, sticky="w", pady=(12, 0), columnspan=2)
+    def scan_action():
+        src, out, meta = value(s_src), value(s_out), metadata.get()
+        def task(log):
+            rows = inventory(src, metadata=meta, progress=log)
+            report = write_inventory(rows, out)
+            log(f"Report: {report}")
+            log(f"{len(rows)} clips/assets · {len({r['duplicate_group'] for r in rows if r['duplicate_group']})} duplicate groups · {sum(bool(r['error']) for r in rows)} warnings")
+        run(task)
+    action(scan, "Generate inventory", scan_action)
+    p_src, p_out = tk.StringVar(), tk.StringVar()
+    preset, height = tk.StringVar(value="prores"), tk.StringVar(value="720")
+    picker(proxies, "Source media folder", p_src, 0)
+    picker(proxies, "Separate proxy output folder", p_out, 2)
+    settings = ttk.Frame(proxies)
+    settings.grid(row=4, column=0, columnspan=2, sticky="w", pady=(12, 0))
+    ttk.Label(settings, text="Codec").pack(side="left", padx=(0, 5))
+    ttk.Combobox(settings, textvariable=preset, values=("prores", "h264"), state="readonly", width=10).pack(side="left")
+    ttk.Label(settings, text="Max height").pack(side="left", padx=(15, 5))
+    ttk.Combobox(settings, textvariable=height, values=("540", "720", "1080"), state="readonly", width=7).pack(side="left")
+    def proxy_action():
+        src, out, codec, h = value(p_src), value(p_out), preset.get(), int(height.get())
+        def task(log):
+            results = generate(src, out, preset=codec, height=h, progress=log)
+            log(", ".join(f"{sum(r['status'] == x for r in results)} {x}" for x in ("created", "skipped", "failed")))
+        run(task)
+    action(proxies, "Generate proxies", proxy_action)
+    pr = tk.StringVar()
+    picker(project, "Project root (existing folder or new path)", pr, 0)
+    ttk.Label(project, text="Creates seven standard folders without moving media or deleting files.", wraplength=510).grid(row=2, column=0, columnspan=2, sticky="w", pady=12)
+    def project_action():
+        dest = value(pr)
+        run(lambda log: log(f"Project folders ready: {create_project(dest)}"))
+    action(project, "Create project folders", project_action)
+    status_row = ttk.Frame(frame)
+    status_row.pack(fill="x", pady=(18, 7))
+    state = tk.StringVar(value="Ready")
+    ttk.Label(status_row, textvariable=state).pack(side="left")
+    bar = ttk.Progressbar(status_row, mode="indeterminate", length=115)
+    bar.pack(side="right")
+    log_wrap = ttk.Frame(frame)
+    log_wrap.pack(fill="both", expand=True)
+    log_view = tk.Text(log_wrap, height=8, bg="#14191f", fg="#cbd5df", insertbackground="white", relief="flat", font=("Menlo" if root.tk.call("tk", "windowingsystem") == "aqua" else "Courier", 10), padx=10, pady=10, wrap="word", state="disabled")
+    scrollbar = ttk.Scrollbar(log_wrap, command=log_view.yview)
+    log_view.configure(yscrollcommand=scrollbar.set)
+    scrollbar.pack(side="right", fill="y")
+    log_view.pack(side="left", fill="both", expand=True)
+    def append(msg):
+        log_view.configure(state="normal")
+        log_view.insert("end", msg + "\n")
+        log_view.see("end")
+        log_view.configure(state="disabled")
+    def poll():
+        nonlocal running
+        while True:
+            try:
+                kind, message = messages.get_nowait()
+            except queue.Empty:
+                break
+            append(message)
+            if kind != "log":
+                running = False
+                bar.stop()
+                state.set("Error" if kind == "error" else "Finished")
+                for b in buttons:
+                    b.configure(state="normal")
+        root.after(100, poll)
+    def close():
+        if running:
+            messagebox.showinfo("Processing", "Wait for the current operation to finish before closing.", parent=root)
+        else:
+            root.destroy()
+    root.protocol("WM_DELETE_WINDOW", close)
+    root.after(100, poll)
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()

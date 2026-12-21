@@ -1,0 +1,53 @@
+"""Command line interface."""
+import argparse
+import sys
+from pathlib import Path
+
+from . import __version__
+from .core import create_project, inventory, write_inventory
+from .proxies import generate, proxy_jobs
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="openpost", description="Local-first media preparation for editors.")
+    parser.add_argument("--version", action="version", version=__version__)
+    commands = parser.add_subparsers(dest="action", required=True)
+    scan = commands.add_parser("scan", help="Inventory media and find exact duplicates")
+    scan.add_argument("source", type=Path)
+    scan.add_argument("--output", "-o", type=Path, required=True)
+    scan.add_argument("--metadata", action="store_true", help="Extract metadata with ffprobe")
+    init = commands.add_parser("init", help="Create a standard project folder structure")
+    init.add_argument("destination", type=Path)
+    proxy = commands.add_parser("proxy", help="Generate editorial proxies without modifying originals")
+    proxy.add_argument("source", type=Path)
+    proxy.add_argument("output", type=Path)
+    proxy.add_argument("--preset", choices=["prores", "h264"], default="prores")
+    proxy.add_argument("--height", type=int, choices=[540, 720, 1080], default=720)
+    proxy.add_argument("--dry-run", action="store_true")
+    commands.add_parser("gui", help="Launch desktop interface (requires Tk)")
+    args = parser.parse_args(argv)
+    try:
+        if args.action == "init":
+            print(f"Project ready: {create_project(args.destination)}")
+        elif args.action == "scan":
+            rows = inventory(args.source, metadata=args.metadata, progress=print)
+            output = write_inventory(rows, args.output)
+            duplicates = {r["duplicate_group"] for r in rows if r["duplicate_group"]}
+            errors = sum(bool(r["error"]) for r in rows)
+            print(f"{len(rows)} media files, {len(duplicates)} duplicate groups, {errors} warnings. Report: {output}")
+            return 1 if errors else 0
+        elif args.action == "proxy":
+            if args.dry_run:
+                for src, dst in proxy_jobs(args.source, args.output, args.preset):
+                    print(f"{src} -> {dst}")
+                return 0
+            results = generate(args.source, args.output, preset=args.preset, height=args.height, progress=print)
+            print(", ".join(f"{sum(r['status'] == status for r in results)} {status}" for status in ("created", "skipped", "failed")))
+            return 1 if any(r["status"] == "failed" for r in results) else 0
+        else:
+            from .gui import main as gui_main
+            gui_main()
+        return 0
+    except (OSError, ValueError, RuntimeError, ImportError) as exc:
+        print(f"OpenPost: {exc}", file=sys.stderr)
+        return 1
