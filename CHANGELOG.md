@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 — Anamorphic and format conversion
+
+- Added square-pixel desqueeze with configurable horizontal multiplier.
+- Added native, HD, UHD, scope and vertical canvases with fit/crop framing.
+- Added single-clip and CLI batch conversion to ProRes 422 or H.264, and a no-write geometry preview.
+- Added desktop conversion panel and 11 automated geometry and FFmpeg tests (32 total).
+- Updated documentation and explicitly limited the initial conversion to supported progressive SDR/non-rotated inputs.
+
 ## 0.2.0 — Verified card ingest
 
 - Added validated copies to one or two destinations, including camera sidecar files.

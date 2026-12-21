@@ -21,6 +21,17 @@
 - [x] Automated tests for conflicts, altered/missing files, and path safety
 - [ ] Validate real camera cards and external SSDs (including exFAT) on macOS
 
+## 0.3 — Anamorphic and format conversion
+
+- [x] Rational square-pixel desqueeze geometry
+- [x] native, 16:9 HD/UHD, scope and vertical canvas presets
+- [x] Fit and crop framing, geometry preview without writing
+- [x] ProRes 422 and H.264 transcoding with audio
+- [x] Individual clip and CLI batch conversion, with non-overwriting outputs
+- [x] Desktop conversion panel
+- [x] Synthetic clip integration tests
+- [ ] Validate real anamorphic camera clips and color/timecode behavior in NLEs
+
 ## Next iterations (proposed)
 
 - Verify camera timecode, multi-channel audio, and proxy relinking in Premiere Pro and DaVinci Resolve.

@@ -2,6 +2,22 @@
 
 O OpenPost é uma ferramenta local e de código aberto para preparar mídia antes da edição. Não envia arquivos para a internet e não altera nem apaga a mídia original.
 
+## Novidade da versão 0.3 — descompressão anamórfica
+
+A aba **Convert / Desqueeze** permite corrigir a proporção do take e gerar um novo vídeo, sem modificar o original.
+
+1. Selecione o vídeo e um caminho novo de saída: MOV para ProRes 422 ou MP4 para H.264.
+2. Informe o multiplicador adicional da proporção horizontal (por exemplo 1.33, 1.5 ou 2). Use 1 se o vídeo já estiver com a exibição correta, inclusive por metadados.
+3. Escolha 1080p ou 2160p em 16:9, Scope (2.39:1 aproximado), vertical ou Native (sem canvas fixo).
+4. Escolha **fit** para preservar o quadro inteiro com barras ou **crop** para preencher o quadro cortando bordas.
+5. Clique em **Preview geometry** antes de converter.
+
+```sh
+python3 -m openpost convert "take.mp4" "take_desqueezed.mov" --squeeze 1.5 --canvas 1080p --framing fit --preset prores
+```
+
+Por enquanto a ferramenta não aplica LUT, correção de cor ou conversão HDR. Arquivos rotacionados, HDR identificados e entrelaçados identificados são recusados. Teste com material da câmera antes de usar no fluxo da produtora. O modo em lote está disponível na linha de comando: informe uma pasta de origem e uma pasta de destino separada.
+
 ## Novidade da versão 0.2
 
 ### Verified ingest — cópia com verificação

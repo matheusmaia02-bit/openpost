@@ -15,6 +15,7 @@ OpenPost is an early-stage open-source toolkit that addresses a recurring proble
 | Duplicate detection | Groups byte-identical files using SHA-256; never deletes originals |
 | Proxy generation | Batch-encodes ProRes Proxy (MOV) or H.264 (MP4), preserving relative directories and avoiding existing outputs |
 | Project folders | Creates a repeatable seven-folder project template |
+| Convert / Desqueeze | Converts a clip or folder to ProRes 422 or H.264 with a custom horizontal stretch, square pixels, fit or crop framing and output canvases |
 | Desktop app | Optional graphical interface with folder pickers and a live activity log |
 
 The application runs entirely on your machine. It does not send footage, names, metadata or analytics to a remote server.
@@ -96,6 +97,35 @@ python3 -m openpost proxy "/Volumes/SSD/Commercial_01/01_Footage" \
 
 Remove `--dry-run` to run the conversion. Use `--preset h264` for smaller MP4 files or `--height 540` / `--height 1080` for different resolutions.
 
+### Anamorphic and format conversion (0.3)
+
+Convert a squeezed source into a square-pixel 16:9 video without cropping:
+
+```sh
+python3 -m openpost convert "C0001.MP4" "C0001_desqueezed.mov" \
+  --squeeze 1.5 --canvas 1080p --framing fit --preset prores
+```
+
+- `--squeeze` is an **additional** horizontal multiplier relative to the source's display aspect ratio, including any encoded sample-aspect-ratio metadata. Set it to `1` for standard format conversion or if the footage already displays correctly through metadata. Use the actual lens squeeze ratio for square-pixel squeezed footage. Incorrect settings will distort geometry.
+- Canvas presets: `native` (desqueezed raster), `1080p` (1920×1080), `2160p` (3840×2160), `scope-hd` (1920×804), `scope-uhd` (3840×1608), `vertical-hd` (1080×1920).
+- `fit` preserves the image and adds black bars when needed. `crop` fills the selected canvas and discards edges with a centered crop. Neither changes the corrected aspect ratio except for minor even-pixel rounding.
+- ProRes 422 writes MOV, H.264 writes MP4. The conversion produces new editorial/delivery files, not linked proxies.
+- Use `--dry-run` to inspect the planned scaled and output raster without writing files.
+- Pass a source directory and separate destination directory for batch conversion (CLI); original subfolders are preserved. In the desktop app, use **Convert / Desqueeze** for individual clips and preview geometry before converting.
+
+Examples:
+
+```sh
+# Full desqueezed raster; no fixed frame dimensions
+python3 -m openpost convert "squeezed.mov" "corrected.mov" --squeeze 2 --canvas native
+# 16:9 H.264, centered crop to fill the frame
+python3 -m openpost convert "squeezed.mov" "delivery.mp4" --squeeze 1.33 --canvas 1080p --framing crop --preset h264
+# Batch conversion with no extra desqueeze
+python3 -m openpost convert "01_Footage" "06_Exports" --squeeze 1 --preset h264 --canvas 2160p --dry-run
+```
+
+Conversion targets progressive, non-rotated, supported SDR footage. HDR sources tagged PQ or HLG, rotated sources and known interlaced sources are rejected; no HDR tone mapping, deinterlacing, LUT application or color-management pipeline is provided. Log-encoded footage needs manual color interpretation and grading. Audio is transcoded; source timecode is carried when detected, and metadata preservation is best effort. Always compare real output to the source before using it in production.
+
 ### Premiere Pro and DaVinci Resolve
 
 OpenPost creates proxy files, not NLE project files or plugins. In your editing application's proxy linking workflow, point the NLE to the corresponding proxy folder, then verify source-to-proxy matching, frame counts, audio channel layouts, color interpretation and timecode before starting an edit. Keep the original media backed up.
@@ -120,7 +150,7 @@ OpenPost creates proxy files, not NLE project files or plugins. In your editing 
 python3 -m unittest discover -v
 ```
 
-The tests create synthetic media with FFmpeg and check actual codecs, frame rates, timecode, original-file integrity, collision rejection, report formats, and duplicate detection. Ingest tests also exercise mirrored copies, complete card layouts, conflicts, recovery, tampering, missing files, path traversal, and symlink rejection. The integration test is skipped if FFmpeg/FFprobe is unavailable.
+The tests create synthetic media with FFmpeg and check actual codecs, frame rates, timecode, original-file integrity, collision rejection, report formats, and duplicate detection. Ingest tests also exercise mirrored copies, complete card layouts, conflicts, recovery, tampering, missing files, path traversal, and symlink rejection. Conversion tests verify desqueeze geometry, framing, real codecs, timecode, letterbox pixels, safe batch paths and output protection. FFmpeg integration tests are skipped if FFmpeg/FFprobe is unavailable.
 
 ## Roadmap and contribution
 
