@@ -250,7 +250,7 @@ def write_helpers(bundle: Path):
     plugin.mkdir()
     manifest = {
         "manifestVersion": 5, "id": "org.openpost.proxy-map", "name": "OpenPost Proxy Map",
-        "version": "0.4.0", "main": "index.html",
+        "version": "0.5.0", "main": "index.html",
         "host": {"app": "premierepro", "minVersion": "25.6.0"},
         "requiredPermissions": {"localFileSystem": "request"},
         "entrypoints": [{"type": "panel", "id": "openpostProxy", "label": {"default": "OpenPost Proxy Map"},

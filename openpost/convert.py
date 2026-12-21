@@ -1,13 +1,13 @@
 """Anamorphic desqueeze and square-pixel editorial format conversion."""
 from __future__ import annotations
 
-import json
 import subprocess
 import tempfile
 from fractions import Fraction
 from pathlib import Path
 from typing import Callable
 
+from .media_tools import read_media
 from .core import discover, directory, media_kind, tool
 from .proxies import _publish
 
@@ -76,9 +76,7 @@ def geometry(width: int, height: int, *, sar: str = "1:1", squeeze: str = "1",
 
 
 def inspect_video(source: Path) -> dict:
-    result = subprocess.run([tool("ffprobe"), "-v", "error", "-show_streams", "-show_format", "-of", "json", str(source)],
-                            capture_output=True, text=True, check=True, timeout=60)
-    data = json.loads(result.stdout)
+    data = read_media(source)
     streams = data.get("streams", [])
     video = next((s for s in streams if s.get("codec_type") == "video" and not s.get("disposition", {}).get("attached_pic")), None)
     if video is None:

@@ -5,11 +5,12 @@ import csv
 import hashlib
 import json
 import os
-import shutil
 import subprocess
 from collections import defaultdict
 from pathlib import Path
 from typing import Callable
+
+from .media_tools import read_media, tool
 
 VIDEO = {".mp4", ".mov", ".mxf", ".mkv", ".avi", ".mts", ".m2ts", ".webm", ".r3d", ".braw"}
 AUDIO = {".wav", ".aif", ".aiff", ".mp3", ".m4a", ".flac", ".aac"}
@@ -54,19 +55,8 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def tool(name: str) -> str:
-    result = shutil.which(name)
-    if not result:
-        raise RuntimeError(f"{name} was not found on PATH. Install FFmpeg or use scan without metadata.")
-    return result
-
-
 def probe(path: Path) -> dict:
-    result = subprocess.run(
-        [tool("ffprobe"), "-v", "error", "-show_format", "-show_streams", "-of", "json", str(path)],
-        capture_output=True, text=True, check=True, timeout=60,
-    )
-    data = json.loads(result.stdout)
+    data = read_media(path)
     streams = data.get("streams", [])
     video = next((s for s in streams if s.get("codec_type") == "video" and not s.get("disposition", {}).get("attached_pic")), {})
     audio = next((s for s in streams if s.get("codec_type") == "audio"), {})
@@ -101,7 +91,7 @@ def inventory(source: str | Path, *, metadata: bool = False, progress: Callable[
         if metadata:
             try:
                 row.update(probe(path))
-            except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
                 row["error"] = "; ".join(filter(None, (row["error"], f"Metadata: {exc}")))
         rows.append(row)
         progress(f"Scanned {row['path']}")

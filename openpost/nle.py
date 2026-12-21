@@ -7,6 +7,7 @@ import subprocess
 from fractions import Fraction
 from pathlib import Path
 
+from .media_tools import read_media
 from .core import directory, sha256, tool
 from .proxies import generate, proxy_jobs
 from .nle_helpers import write_helpers
@@ -23,9 +24,7 @@ def _number(value):
 
 
 def metadata(path):
-    data = json.loads(subprocess.run(
-        [tool("ffprobe"), "-v", "error", "-show_streams", "-show_format", "-of", "json", str(path)],
-        capture_output=True, text=True, check=True, timeout=60).stdout)
+    data = read_media(path)
     streams = data.get("streams", [])
     videos = [s for s in streams if s.get("codec_type") == "video" and not s.get("disposition", {}).get("attached_pic")]
     if len(videos) != 1:
