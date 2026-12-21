@@ -4,6 +4,31 @@ Local-first media preparation for independent filmmakers, editors and small prod
 
 OpenPost is an early-stage open-source toolkit that addresses a recurring problem in post-production: preparing media for editing takes time, especially when footage arrives from multiple cameras, cards and collaborators. It helps editors copy camera cards with checksum verification, organize project folders, inspect footage, find byte-identical duplicates, and generate lightweight editorial proxies without transferring footage to a cloud service.
 
+[Guia em português](README.pt-BR.md) · [Mac installation](MAC.md) · [Field test with DaVinci Resolve](FIELD-TEST.md)
+
+## Desktop preview · 0.5.0
+
+On a Mac with Python 3.12, Tk and FFmpeg already installed, download the
+**macOS ZIP** from [Releases](https://github.com/matheusmaia02-bit/openpost/releases),
+unzip it and move OpenPost.app to Applications. This unsigned preview uses
+local dependencies. It has not been launched on macOS during packaging.
+If macOS blocks it, read the [Mac guide](MAC.md) before deciding how to proceed.
+
+![OpenPost proxy screen after a two-clip test](proxies.png)
+
+The Portuguese interface shows progress, speed and an estimated time left
+for the current clip when FFmpeg provides enough timing information.
+Batch progress gives each file equal weight. The size comparison counts
+only newly created proxies. Export the per-file CSV after a batch. Its
+paths may be private. These screenshots use synthetic test media on Linux.
+The original field test was a separate run with 0.4.0 on a Mac.
+
+<details><summary>Conversion and desqueeze screen</summary>
+
+![OpenPost conversion settings](conversion.png)
+
+</details>
+
 ## Features
 
 | Tool | What it does |
@@ -28,12 +53,12 @@ Requirements: Python 3.10+ and FFmpeg/FFprobe on PATH. The desktop app also requ
 On macOS, if Homebrew is installed, install the tools with:
 
 ```sh
-brew install python ffmpeg
+brew install python@3.12 python-tk@3.12 ffmpeg
 ```
 
 If the desktop interface reports that Tkinter is missing, install the Tk package matching your Python installation (for example, Homebrew's Python Tk package for that version), or use the CLI. Python from python.org generally has Tk support on macOS and Windows.
 
-Download or clone this repository, open a terminal inside its folder, and run:
+For source installs, open a terminal inside the extracted repository. Substitute python3.12 for python3 when using Homebrew Python 3.12.
 
 ```sh
 python3 -m openpost --help
@@ -51,6 +76,19 @@ openpost-gui
 ```
 
 On Windows use `.venv\Scripts\activate` and the `py` launcher if `python3` is unavailable.
+
+## Desktop tips
+
+Choose **Arquivos** for selected clips from a single directory or **Pasta**
+to process a whole tree. A separate sibling output directory is suggested.
+Finder document opening / dropping media onto the app icon is experimental.
+Dropping onto the input field requires optional Tcl/Tk extension tkdnd.
+**Ajustes** lets you inspect or choose a tool directory for this session.
+The app seeks paired FFmpeg and FFprobe executables, prioritizes Homebrew
+on macOS, deprioritizes 7.0 and retries other installations for the known
+old infe header error. Manual selection disables that retry.
+Use `python3.12 build_mac.py` to assemble the unsigned ZIP in dist/ from source.
+The build refuses to overwrite an existing archive.
 
 ## Example workflow
 
@@ -112,7 +150,7 @@ python3 -m openpost convert "C0001.MP4" "C0001_desqueezed.mov" \
 - `fit` preserves the image and adds black bars when needed. `crop` fills the selected canvas and discards edges with a centered crop. Neither changes the corrected aspect ratio except for minor even-pixel rounding.
 - ProRes 422 writes MOV, H.264 writes MP4. The conversion produces new editorial/delivery files, not linked proxies.
 - Use `--dry-run` to inspect the planned scaled and output raster without writing files.
-- Pass a source directory and separate destination directory for batch conversion (CLI); original subfolders are preserved. In the desktop app, use **Convert / Desqueeze** for individual clips and preview geometry before converting.
+- Pass a source directory and separate destination directory for batch conversion (CLI); original subfolders are preserved. In the desktop app, use **Conversão** for individual clips and preview geometry before converting.
 
 Examples:
 
@@ -151,7 +189,7 @@ Statuses: **eligible** (newly generated, matching selected technical properties 
 - FFmpeg capabilities vary by build; proprietary camera RAW formats such as BRAW and R3D may be listed by the inventory but may not be decodable. Unsupported files produce errors.
 - The proxy settings are intended for editorial viewing; they are not a color-managed dailies pipeline. HDR, interlaced, anamorphic, variable-frame-rate and multichannel camera media need workflow-specific validation. Metadata/timecode preservation is best effort.
 - Do not scan while ingesting or changing files. Duplicate detection is not a deletion or deduplication guarantee.
-- GUI requires a desktop with Tk; CLI can be used headlessly. The initial automated tests run on Linux. Native macOS/Windows and NLE relinking have not yet been validated. The 0.4 adapters are experimental.
+- GUI requires a desktop with Tk; CLI can be used headlessly. The initial automated tests run on Linux. The 0.4 field test covers manual Resolve linking on one Mac. The Finder bundle and native drag events still require macOS testing. Windows and automated NLE adapters are unvalidated.
 - No download, active-user or external-dependency claims have been established at this stage.
 
 ## Testing

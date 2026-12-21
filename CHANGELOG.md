@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0 — Mac desktop preview
+
+- Included the macOS path and FFmpeg compatibility fixes originally planned for 0.4.1.
+- Select a paired FFmpeg/FFprobe installation and surface stderr on failed probes.
+- Added the Portuguese desktop, multi-file selection, macOS document hooks, optional tkdnd,
+  current clip ETA and speed, progress, size comparison, elapsed time and CSV export.
+- Added a build script for the unsigned macOS launcher using existing local dependencies.
+- Documented manual Resolve linking with two clips in 0.4.0, and included new Linux screenshots.
+- Added ten tests including a graphical failure case. Finder launch and drag events await Mac validation.
+
 ## 0.4.0 — Experimental NLE proxy handoff
 
 - Added source/proxy SHA-256 maps, metadata checks, JSON/CSV handoff and re-verification.

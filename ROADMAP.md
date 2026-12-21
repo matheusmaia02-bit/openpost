@@ -41,11 +41,21 @@
 - [ ] Validate proxy attachment in real Premiere and Resolve sessions
 - [ ] Validate real camera formats, timing and multichannel layout
 
+## 0.5 — Desktop preview
+
+- [x] Automatic FFmpeg pair discovery, alternate probe on old infe headers and session picker
+- [x] Resolved temporary path tests and failure diagnostics
+- [x] Portuguese desktop, per-clip ETA, batch progress, reduction and CSV
+- [x] Unsigned macOS launcher, document event hooks and setup guide
+- [x] Document the 0.4 Mac test and manual Resolve link
+- [ ] Confirm Finder launch, drag-and-drop and a fresh proxy batch on Apple Silicon
+- [ ] Package a standalone, signed and notarized release
+
 ## Next iterations (proposed)
 
 - Verify camera timecode, multi-channel audio, and proxy relinking in Premiere Pro and DaVinci Resolve.
 - Add resumable jobs for long proxy batches.
-- Add output job summaries and an explicit cancellation mechanism.
+- Add an explicit cancellation mechanism.
 - Document color-managed and anamorphic workflows.
 - Evaluate optional preservation of filesystem metadata and better large-card checkpoint performance.
 - Harden experimental adapters after real-host validation.
