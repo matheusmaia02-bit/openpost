@@ -65,4 +65,13 @@ python3 -m openpost scan ~/Movies/MeuProjeto/01_Footage --metadata -o ~/Movies/M
 python3 -m openpost proxy ~/Movies/MeuProjeto/01_Footage ~/Movies/MeuProjeto/03_Proxies --preset prores --height 720
 ```
 
-O projeto está na versão inicial. Os proxies são arquivos para vinculação manual no Premiere ou DaVinci; ainda não há integração direta com os programas. Teste com suas mídias antes de usar em produção, principalmente arquivos HDR, RAW, anamórficos, VFR ou com áudio multicanal. A documentação completa em inglês está em [README.md](README.md).
+### Pacote para Premiere e DaVinci (0.4 experimental)
+
+```sh
+python3 -m openpost nle-pack "01_Footage" "03_Proxies" --bundle "07_Documents/nle-handoff"
+python3 -m openpost nle-verify "07_Documents/nle-handoff/proxy-map.json"
+```
+
+Também disponível na aba NLE package. Gera mapa JSON/CSV com caminhos absolutos e hashes SHA-256, verifica quadros, duração, FPS, timecode, aspecto e áudio. Use três pastas independentes; a pasta do pacote precisa ser nova. O modo `--audit-only` apenas audita proxies existentes, que exigem revisão manual. Somente proxies criados nesta execução e aprovados pelas verificações ficam elegíveis. Arquivos sem timecode, com metadados insuficientes ou características especiais exigem revisão. O pacote inclui guia de vinculação manual e protótipos de painel UXP do Premiere Pro (25.6+) e script para Resolve. Os protótipos não foram testados dentro dos editores; use a vinculação manual como fluxo recomendado, trabalhe em uma cópia do projeto e confira o resultado. Verificar os hashes não garante compatibilidade visual ou de cor. Não publique manifestos de produções reais.
+
+O projeto continua em fase inicial. Teste com suas mídias antes de usar em produção, principalmente arquivos HDR, RAW, anamórficos, VFR ou com áudio multicanal. A documentação completa em inglês está em [README.md](README.md).

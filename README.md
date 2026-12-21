@@ -16,6 +16,7 @@ OpenPost is an early-stage open-source toolkit that addresses a recurring proble
 | Proxy generation | Batch-encodes ProRes Proxy (MOV) or H.264 (MP4), preserving relative directories and avoiding existing outputs |
 | Project folders | Creates a repeatable seven-folder project template |
 | Convert / Desqueeze | Converts a clip or folder to ProRes 422 or H.264 with a custom horizontal stretch, square pixels, fit or crop framing and output canvases |
+| NLE handoff (experimental) | Create a checksum-backed original/proxy map, technical audit, manual linking guide, and opt-in Premiere/Resolve adapter prototypes |
 | Desktop app | Optional graphical interface with folder pickers and a live activity log |
 
 The application runs entirely on your machine. It does not send footage, names, metadata or analytics to a remote server.
@@ -128,7 +129,16 @@ Conversion targets progressive, non-rotated, supported SDR footage. HDR sources 
 
 ### Premiere Pro and DaVinci Resolve
 
-OpenPost creates proxy files, not NLE project files or plugins. In your editing application's proxy linking workflow, point the NLE to the corresponding proxy folder, then verify source-to-proxy matching, frame counts, audio channel layouts, color interpretation and timecode before starting an edit. Keep the original media backed up.
+Version 0.4 generates an editor handoff package:
+
+```sh
+python3 -m openpost nle-pack "01_Footage" "03_Proxies" --bundle "07_Documents/nle-handoff"
+python3 -m openpost nle-verify "07_Documents/nle-handoff/proxy-map.json"
+```
+
+Use three separate, non-nested folders. The bundle directory must be new. `--audit-only` checks existing proxies without encoding; existing proxies always require review because their provenance is unknown. The GUI includes an NLE package panel. The package includes a JSON map, spreadsheet-friendly CSV, manual linking guide, a Premiere Pro UXP development panel prototype (25.6+), and a Resolve scripting prototype. Neither adapter has been tested inside its real editor host; use manual linking until validated.
+
+Statuses: **eligible** (newly generated, matching selected technical properties and fingerprints), **review** (uncertain provenance or metadata), **incompatible** (detected mismatch), **missing**, **failed**. An eligible row is not certification of frame-by-frame correspondence or correct color. Missing timecode, possible variable frame rate, rotation, interlacing, and HDR require review. A nonzero exit status means not all rows were eligible; verification returns nonzero if no eligible pair was verified or any eligible pair failed. Hashing large footage requires additional disk reads. Use a duplicate project, inspect the package and verify fresh hashes immediately before linking; never share real manifests publicly. The adapters skip existing proxies and do not explicitly save projects. No native project file generation is provided. See the generated EDITOR-GUIDE.md for development setup and fallbacks.
 
 ## Safety and limitations
 
@@ -141,7 +151,7 @@ OpenPost creates proxy files, not NLE project files or plugins. In your editing 
 - FFmpeg capabilities vary by build; proprietary camera RAW formats such as BRAW and R3D may be listed by the inventory but may not be decodable. Unsupported files produce errors.
 - The proxy settings are intended for editorial viewing; they are not a color-managed dailies pipeline. HDR, interlaced, anamorphic, variable-frame-rate and multichannel camera media need workflow-specific validation. Metadata/timecode preservation is best effort.
 - Do not scan while ingesting or changing files. Duplicate detection is not a deletion or deduplication guarantee.
-- GUI requires a desktop with Tk; CLI can be used headlessly. The initial automated tests run on Linux. Native macOS/Windows and NLE relinking have not yet been validated.
+- GUI requires a desktop with Tk; CLI can be used headlessly. The initial automated tests run on Linux. Native macOS/Windows and NLE relinking have not yet been validated. The 0.4 adapters are experimental.
 - No download, active-user or external-dependency claims have been established at this stage.
 
 ## Testing
@@ -150,7 +160,7 @@ OpenPost creates proxy files, not NLE project files or plugins. In your editing 
 python3 -m unittest discover -v
 ```
 
-The tests create synthetic media with FFmpeg and check actual codecs, frame rates, timecode, original-file integrity, collision rejection, report formats, and duplicate detection. Ingest tests also exercise mirrored copies, complete card layouts, conflicts, recovery, tampering, missing files, path traversal, and symlink rejection. Conversion tests verify desqueeze geometry, framing, real codecs, timecode, letterbox pixels, safe batch paths and output protection. FFmpeg integration tests are skipped if FFmpeg/FFprobe is unavailable.
+The tests create synthetic media with FFmpeg and check actual codecs, frame rates, timecode, original-file integrity, collision rejection, report formats, and duplicate detection. Ingest tests also exercise mirrored copies, complete card layouts, conflicts, recovery, tampering, missing files, path traversal, and symlink rejection. Conversion tests verify desqueeze geometry, framing, real codecs, timecode, letterbox pixels, safe batch paths and output protection. NLE package tests cover actual encoded files, mismatch detection, tampering, existing proxies, path separation and adapter syntax. FFmpeg integration tests are skipped if FFmpeg/FFprobe is unavailable.
 
 ## Roadmap and contribution
 

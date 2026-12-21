@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 — Experimental NLE proxy handoff
+
+- Added source/proxy SHA-256 maps, metadata checks, JSON/CSV handoff and re-verification.
+- Added generate and audit-only modes, with conservative eligibility and no overwrite.
+- Added NLE package desktop panel, manual linking guide, experimental Premiere UXP and Resolve scripting adapters.
+- Added eight automated tests (40 total); real NLE host testing remains outstanding.
+
 ## 0.3.0 — Anamorphic and format conversion
 
 - Added square-pixel desqueeze with configurable horizontal multiplier.

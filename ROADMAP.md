@@ -32,13 +32,22 @@
 - [x] Synthetic clip integration tests
 - [ ] Validate real anamorphic camera clips and color/timecode behavior in NLEs
 
+## 0.4 — Proxy audit and editor handoff
+
+- [x] Source/proxy fingerprints and technical checks
+- [x] JSON/CSV handoff, verification and GUI
+- [x] Experimental Premiere UXP panel and Resolve script exports
+- [x] Synthetic media and adapter syntax tests
+- [ ] Validate proxy attachment in real Premiere and Resolve sessions
+- [ ] Validate real camera formats, timing and multichannel layout
+
 ## Next iterations (proposed)
 
 - Verify camera timecode, multi-channel audio, and proxy relinking in Premiere Pro and DaVinci Resolve.
-- Add source fingerprints and safe resumable jobs for long proxy batches.
+- Add resumable jobs for long proxy batches.
 - Add output job summaries and an explicit cancellation mechanism.
 - Document color-managed and anamorphic workflows.
 - Evaluate optional preservation of filesystem metadata and better large-card checkpoint performance.
-- Explore direct NLE integration only after validating available APIs and workflows.
+- Harden experimental adapters after real-host validation.
 
 Priorities will be adjusted based on actual user feedback. No release dates are promised.
